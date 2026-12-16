@@ -1138,6 +1138,21 @@ class ScanPipeD2DPipesTest(TestCase):
         results = list(self.project1.codebaseresources.values("path", "extra_data"))
         self.assertEqual(expected, results)
 
+    def test_scanpipe_pipes_d2d_find_java_packages_with_non_utf8_content(self):
+        from_dir = self.project1.codebase_path / "from"
+        from_dir.mkdir()
+        # A Latin-1 encoded copyright header is not valid UTF-8.
+        content = "/* Copyright (c) 2009 Jürgen Müller */\npackage org.example;\n"
+        (from_dir / "Latin1.java").write_bytes(content.encode("latin-1"))
+        pipes.collect_and_create_codebase_resources(self.project1)
+
+        d2d.find_jvm_packages(self.project1, jvm_lang=jvm.JavaLanguage)
+
+        resource = self.project1.codebaseresources.get(path="from/Latin1.java")
+        self.assertEqual({"java_package": "org.example"}, resource.extra_data)
+        self.assertEqual("", resource.status)
+        self.assertEqual(0, self.project1.projectmessages.count())
+
     def test_scanpipe_pipes_d2d_map_javascript_skips_dot_file(self):
         make_resource_file(
             self.project1,
