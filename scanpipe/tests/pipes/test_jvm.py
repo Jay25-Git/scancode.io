@@ -20,6 +20,7 @@
 # ScanCode.io is a free software code scanning tool from nexB Inc. and others.
 # Visit https://github.com/aboutcode-org/scancode.io for support and download.
 
+import tempfile
 from pathlib import Path
 from unittest import TestCase
 
@@ -78,6 +79,15 @@ class ScanPipeJvmTest(TestCase):
         input_location = self.data / "jvm" / "common.java"
         package = jvm.JavaLanguage.get_source_package(str(input_location))
         self.assertEqual({"java_package": "org.apache.logging.log4j.core"}, package)
+
+    def test_scanpipe_pipes_jvm_get_java_package_with_non_utf8_content(self):
+        # A Latin-1 encoded copyright header is not valid UTF-8.
+        content = "/* Copyright (c) 2009 Jürgen Müller */\npackage org.example;\n"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            location = Path(temp_dir) / "Latin1.java"
+            location.write_bytes(content.encode("latin-1"))
+            package = jvm.JavaLanguage.get_source_package(location)
+        self.assertEqual({"java_package": "org.example"}, package)
 
     def test_scanpipe_pipes_jvm_get_java_package_too_far_down(self):
         input_location = self.data / "jvm" / "no-package.java"
